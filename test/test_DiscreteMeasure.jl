@@ -1,5 +1,6 @@
 using Test
 using Random
+using Statistics
 using SlicedWasserstein
 
 @testset "DiscreteMeasure" begin
@@ -89,6 +90,32 @@ using SlicedWasserstein
         @test_throws ArgumentError DiscreteMeasure(X, [0.0, 0.0, 0.0])
         @test_throws ArgumentError DiscreteMeasure(X, [-1.0, 0.0, 0.0])
     end
+
+    @testset "Integer inputs" begin
+        μ = DiscreteMeasure([0 1 2], [1, 1, 2])
+        @test eltype(μ.X) == Float64
+        @test μ.w ≈ [0.25, 0.25, 0.5]
+
+        μu = DiscreteMeasure([0 1 2; 3 4 5])
+        @test eltype(μu.w) == Float64
+    end
+
+    @testset "Accessors" begin
+        μ = DiscreteMeasure(randn(3, 7), fill(2.0, 7); normalize=false)
+        @test length(μ) == 7
+        @test dimension(μ) == 3
+        @test total_mass(μ) ≈ 14.0
+        @test mean(μ) ≈ μ.X * μ.w
+    end
+
+    @testset "show" begin
+        μ = DiscreteMeasure(randn(2, 4))
+        @test sprint(show, μ) == "DiscreteMeasure(2D, n=4)"
+        @test occursin("X =", sprint(show, MIME"text/plain"(), μ))
+        @test occursin("support size", sprint(show, MIME"text/plain"(), DiscreteMeasure(randn(2, 50))))
+        @test occursin("[2]", sprint(print_full, [μ, μ]))
+    end
+
 end
 
 nothing

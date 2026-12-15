@@ -33,3 +33,4 @@ docs/Manifest.toml
 
 test/Manifest.toml
 benchmark/Manifest.toml
+examples/Manifest.toml

@@ -2,7 +2,7 @@
 """
     OT1dResult{T<:Real}
 
-Result returned by [`OT1d`](@ref).
+Result returned by [`ot1d`](@ref).
 
 # Fields
 - `cost`: optimal transport cost, or `nothing` if not requested.
@@ -18,13 +18,56 @@ struct OT1dResult{T<:Real}
 end
 
 """
-    OT1d(μ, ν; cost=(x,y)->(x-y)^2, compute_cost=true, compute_edge=false)
+    _ot1d_fold(f, init, a, px, b, py)
+
+Merge step of 1D optimal transport (north-west corner rule on sorted supports).
+The weights `a`, `b` are visited in the order given by the sorting permutations `px`, `py`.
+Calls `f(i, j, t)` for every transported edge (`t` mass from point `i` to point `j`,
+original indices) and returns `init` plus the sum of the results.
+"""
+@inline function _ot1d_fold(f::F, init::T, a, px, b, py) where {F, T}
+    n = length(px)
+    m = length(py)
+    s = init
+
+    i = 1
+    j = 1
+    @inbounds ai = convert(T, a[px[1]])
+    @inbounds bj = convert(T, b[py[1]])
+
+    @inbounds while (i ≤ n) && (j ≤ m)
+        t = min(ai, bj)
+        s += f(px[i], py[j], t)
+
+        ai -= t
+        bj -= t
+
+        # Subtracting the minimum exhausts at least one of the two weights exactly.
+        if iszero(ai)
+            i += 1
+            i ≤ n && (ai = convert(T, a[px[i]]))
+        end
+
+        if iszero(bj)
+            j += 1
+            j ≤ m && (bj = convert(T, b[py[j]]))
+        end
+    end
+
+    return s
+end
+
+"""
+    ot1d(μ, ν; cost=(x,y)->(x-y)^2, compute_cost=true, compute_edge=false)
 
 Compute the optimal transport between 1-dimensional discrete measures `μ` and `ν`.
 
 Returns an `OT1dResult` whose fields are `nothing` when not requested.
 The edge-list fields `I`, `J`, `Tm` represent the transport plan: `Tm[k]` mass is moved
 from support point `I[k]` of `μ` to support point `J[k]` of `ν`.
+
+The plan computed is the monotone (sorted) coupling, which is optimal for every cost
+`c(x,y) = h(x-y)` with `h` convex, e.g. `|x-y|^p` with `p ≥ 1`.
 
 # Arguments
 - `μ::DiscreteMeasure`: Source 1-dimensional measure.
@@ -39,25 +82,23 @@ An `OT1dResult{T}` with:
 - `I`, `J`: source/target indices of each transported edge, or `nothing`.
 - `Tm`: transported masses per edge, or `nothing`.
 """
-function OT1d(μ::DiscreteMeasure, ν::DiscreteMeasure;
-              cost::F=(x,y)->(x-y)^2,
+function ot1d(μ::DiscreteMeasure, ν::DiscreteMeasure;
+              cost::F=_sqdist,
               compute_cost::Bool=true,
               compute_edge::Bool=false) where {F}
-    ((size(μ.X,1)==1) && (size(ν.X,1)==1)) || throw(ArgumentError("μ and ν must be 1-dim"))
+    ((dimension(μ) == 1) && (dimension(ν) == 1)) || throw(ArgumentError("μ and ν must be 1-dim"))
     (sum(μ.w) ≈ sum(ν.w)) || throw(ArgumentError("Different total masses"))
     (compute_cost || compute_edge) || throw(ArgumentError("At least one of compute_cost, compute_edge must be true"))
 
-    n = size(μ.X, 2)
-    m = size(ν.X, 2)
-    (n > 0) || throw(ArgumentError("μ has no support points"))
-    (m > 0) || throw(ArgumentError("ν has no support points"))
+    n = length(μ)
+    m = length(ν)
 
-    μ_sorted, p1 = sort_1d(μ)
-    ν_sorted, p2 = sort_1d(ν)
+    x = vec(μ.X)
+    y = vec(ν.X)
+    px = sortperm(x)
+    py = sortperm(y)
 
-    S = promote_type(eltype(μ.w), Float64)
-    ε = 100 * eps(eltype(μ.w)) * max(sum(μ.w), one(eltype(μ.w)))
-    s = compute_cost ? zero(S) : nothing
+    S = _float_type(μ, ν)
 
     I_vec = Vector{Int}()
     J_vec = Vector{Int}()
@@ -68,40 +109,17 @@ function OT1d(μ::DiscreteMeasure, ν::DiscreteMeasure;
         sizehint!(Tm_vec, n + m)
     end
 
-    i = 1
-    j = 1
-    a = μ_sorted.w[1]
-    b = ν_sorted.w[1]
-
-    while (i ≤ n) && (j ≤ m)
-        t = min(a, b)
-
+    s = _ot1d_fold(zero(S), μ.w, px, ν.w, py) do i, j, t
         if compute_edge
-            push!(I_vec, p1[i])
-            push!(J_vec, p2[j])
-            push!(Tm_vec, S(t))
+            push!(I_vec, i)
+            push!(J_vec, j)
+            push!(Tm_vec, t)
         end
-
-        if compute_cost
-            s += t * cost(μ_sorted.X[1, i], ν_sorted.X[1, j])
-        end
-
-        a -= t
-        b -= t
-
-        if a ≤ ε
-            i += 1
-            i ≤ n && (a = μ_sorted.w[i])
-        end
-
-        if b ≤ ε
-            j += 1
-            j ≤ m && (b = ν_sorted.w[j])
-        end
+        compute_cost ? S(t * cost(x[i], y[j])) : zero(S)
     end
 
     return OT1dResult{S}(
-        s,
+        compute_cost ? s : nothing,
         compute_edge ? I_vec : nothing,
         compute_edge ? J_vec : nothing,
         compute_edge ? Tm_vec : nothing,

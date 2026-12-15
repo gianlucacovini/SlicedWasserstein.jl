@@ -10,7 +10,8 @@ A discrete measure supported on a finite set of points.
 # Representation
 - `X::Matrix{T}`: a `d × n` matrix where each column represents a point in `ℝ^d`.
 - `w::Vector{T}`: a vector of length `n` representing the weights associated with each point.
-- `T<:Real`: the numeric type of the points and weights.
+- `T<:Real`: the numeric type of the points and weights. The outer constructors always
+  produce a floating-point type (e.g. integer inputs give `Float64`).
 - When `w` is provided, weights are normalized to sum to 1 by default; set `normalize=false` to disable. When `w` is omitted, uniform weights are used (already normalized).
 
 # Examples
@@ -26,11 +27,11 @@ struct DiscreteMeasure{T<:Real}
     X::Matrix{T}
     w::Vector{T}
 
-    function DiscreteMeasure{T}(X::AbstractMatrix{T}, w::AbstractVector{T}; normalize::Bool=true) where {T<:Real}
+    function DiscreteMeasure{T}(X::AbstractMatrix, w::AbstractVector; normalize::Bool=true) where {T<:Real}
         (size(X, 2) ≥ 1) || throw(ArgumentError("The measure must contain at least one point"))
         (size(X, 2) == length(w)) || throw(ArgumentError("The number of points must be the same as the number of weights w"))
         all(isfinite, w) || throw(ArgumentError("Weights must be finite"))
-        all(w .>= 0) || throw(ArgumentError("Weights must be nonnegative"))
+        all(≥(0), w) || throw(ArgumentError("Weights must be nonnegative"))
 
         Xc = Matrix{T}(X)
         wc = Vector{T}(w)
@@ -46,14 +47,14 @@ struct DiscreteMeasure{T<:Real}
 end
 
 function DiscreteMeasure(X::AbstractMatrix{TX}, w::AbstractVector{TW}; normalize::Bool=true) where {TX<:Real, TW<:Real}
-    T = promote_type(TX, TW)
-    return DiscreteMeasure{T}(T.(X), T.(w); normalize=normalize)
+    T = float(promote_type(TX, TW))
+    return DiscreteMeasure{T}(X, w; normalize=normalize)
 end
 
 function DiscreteMeasure(X::AbstractMatrix{T}) where {T <: Real}
-    n = size(X,2)
-    w = fill(one(T)/n, n)
-    return DiscreteMeasure(X, w; normalize=false)
+    S = float(T)
+    n = size(X, 2)
+    return DiscreteMeasure{S}(X, fill(one(S)/n, n); normalize=false)
 end
 
 function DiscreteMeasure(X::AbstractVector{TX}, w::AbstractVector{TW}; normalize::Bool=true) where {TX <: Real, TW <: Real}
@@ -75,14 +76,51 @@ end
 DiscreteMeasure(μ::DiscreteMeasure) = μ
 
 function convert(::Type{DiscreteMeasure{T}}, μ::DiscreteMeasure) where {T <: Real}
-    return DiscreteMeasure(T.(μ.X), T.(μ.w); normalize=false)
+    return DiscreteMeasure{T}(μ.X, μ.w; normalize=false)
 end
+
+# A measure behaves as a scalar under broadcasting, e.g. `sliced_wasserstein.(μ, measures)`
+Base.broadcastable(μ::DiscreteMeasure) = Ref(μ)
+
+"""
+    length(μ::DiscreteMeasure)
+
+Number of support points of `μ`.
+"""
+Base.length(μ::DiscreteMeasure) = size(μ.X, 2)
+
+"""
+    dimension(μ::DiscreteMeasure)
+
+Dimension `d` of the space `ℝ^d` where `μ` is supported.
+"""
+dimension(μ::DiscreteMeasure) = size(μ.X, 1)
+
+"""
+    support(μ::DiscreteMeasure)
+
+The `d × n` matrix of support points of `μ` (one point per column).
+"""
+support(μ::DiscreteMeasure) = μ.X
+
+"""
+    total_mass(μ::DiscreteMeasure)
+
+Total mass `sum(μ.w)` of `μ`.
+"""
+total_mass(μ::DiscreteMeasure) = sum(μ.w)
 
 round3(x) = round(x; digits=3)
 
+# compact, one-line form (used e.g. when printing a vector of measures)
 function show(io::IO, μ::DiscreteMeasure)
-    n = size(μ.X, 2)
-    println(io, "DiscreteMeasure($(size(μ.X,1))D, n=$n)")
+    print(io, "DiscreteMeasure($(dimension(μ))D, n=$(length(μ)))")
+end
+
+# full form (REPL `display`)
+function show(io::IO, ::MIME"text/plain", μ::DiscreteMeasure)
+    n = length(μ)
+    println(io, "DiscreteMeasure($(dimension(μ))D, n=$n)")
 
     # :limit=true means "summarize/truncate"
     limit = get(io, :limit, true)
@@ -94,21 +132,23 @@ function show(io::IO, μ::DiscreteMeasure)
         println(io)
         print(io, "  w = ")
         show(iofull, "text/plain", round3.(μ.w'))
-        println(io)
     else
-        println(io, "  support size: ", size(μ.X,1), " × ", n)
-        println(io, "  weights: min=$(round3(minimum(μ.w))), max=$(round3(maximum(μ.w)))")
+        println(io, "  support size: ", dimension(μ), " × ", n)
+        print(io, "  weights: min=$(round3(minimum(μ.w))), max=$(round3(maximum(μ.w)))")
     end
 end
 
 """
-    print_full(μ)
-    print_full(μs)
+    print_full([io,] μ)
+    print_full([io,] μs)
 
 Print a `DiscreteMeasure` (or a vector of them) without truncating the support.
 """
-print_full(μ::DiscreteMeasure) = show(IOContext(stdout, :limit => false), μ)
-print_full(io::IO, μ::DiscreteMeasure) = show(IOContext(io, :limit => false), μ)
+print_full(μ::DiscreteMeasure) = print_full(stdout, μ)
+function print_full(io::IO, μ::DiscreteMeasure)
+    show(IOContext(io, :limit => false), MIME"text/plain"(), μ)
+    println(io)
+end
 
 function print_full(io::IO, μs::AbstractVector{<:DiscreteMeasure})
     for (k, μ) in pairs(μs)
@@ -127,15 +167,11 @@ print_full(μs::AbstractVector{<:DiscreteMeasure}) = print_full(stdout, μs)
 Sorts a 1-dimensional discrete measure `μ` in ascending order of its support points.
 Returns a tuple `(μ_sorted, p)` where `μ_sorted` is the sorted discrete measure and `p` is the permutation vector such that `μ_sorted.X = μ.X[:, p]`.
 """
-function sort_1d(μ::DiscreteMeasure)
-    (size(μ.X, 1) == 1) || throw(ArgumentError("μ must be 1-dim"))
-
-    x = vec(μ.X)
+function sort_1d(μ::DiscreteMeasure{T}) where {T}
+    (dimension(μ) == 1) || throw(ArgumentError("μ must be 1-dim"))
 
     p = sortperm(vec(μ.X))
-    x = vec(μ.X)[p]
-    w = μ.w[p]
-    return DiscreteMeasure(reshape(x, 1, :), w; normalize=false), p
+    return DiscreteMeasure{T}(μ.X[:, p], μ.w[p]; normalize=false), p
 end
 
 """
@@ -144,3 +180,23 @@ end
 Computes the weighted mean of the discrete measure `μ`.
 """
 mean(μ::DiscreteMeasure) = μ.X * μ.w
+
+# Sorted support and normalized weights of a 1D measure, with repeated points merged
+# (used by the conversions to other packages' 1D distributions).
+function _merged_support_1d(μ::DiscreteMeasure{T}) where {T}
+    (dimension(μ) == 1) || throw(ArgumentError("μ must be 1-dim"))
+
+    p = sortperm(vec(μ.X))
+    xs = T[]
+    ws = T[]
+    for i in p
+        if !isempty(xs) && μ.X[1, i] == xs[end]
+            ws[end] += μ.w[i]
+        else
+            push!(xs, μ.X[1, i])
+            push!(ws, μ.w[i])
+        end
+    end
+
+    return xs, ws ./ sum(ws)
+end
