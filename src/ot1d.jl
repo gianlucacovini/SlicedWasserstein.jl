@@ -15,6 +15,10 @@ struct OT1dResult{T<:Real}
     I::Union{Vector{Int}, Nothing}
     J::Union{Vector{Int}, Nothing}
     Tm::Union{Vector{T}, Nothing}
+
+    # Explicit inner constructor: the default `OT1dResult(cost, I, J, Tm)` cannot
+    # infer `T` when both `cost` and `Tm` are `nothing`.
+    OT1dResult{T}(cost, I, J, Tm) where {T<:Real} = new{T}(cost, I, J, Tm)
 end
 
 """
