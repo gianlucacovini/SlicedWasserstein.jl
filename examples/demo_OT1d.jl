@@ -17,14 +17,14 @@ v = [0.1, 0.4, 0.2, 0.2, 0.1]
 
 println("Total mass μ = ", sum(μ.w), "   ν = ", sum(ν.w))
 
-s = OT1d(μ, ν).cost
+s = ot1d(μ, ν).cost
 println("OT1d cost (squared): ", s)
 
 abs_cost(x, y) = abs(x - y)
-s_abs = OT1d(μ, ν; cost=abs_cost).cost
+s_abs = ot1d(μ, ν; cost=abs_cost).cost
 println("OT1d cost (abs):     ", s_abs)
 
-r = OT1d(μ, ν; compute_edge=true)
+r = ot1d(μ, ν; compute_edge=true)
 I, J, Tm = r.I::Vector{Int}, r.J::Vector{Int}, r.Tm::Vector{Float64}
 println("Edge plan computed: nonzeros = ", length(Tm), ", cost = ", r.cost)
 
@@ -58,6 +58,6 @@ end
 μu = DiscreteMeasure([0.0, 1.0], [1.0, 1.0]; normalize=false)
 νu = DiscreteMeasure([0.0, 2.0], [0.5, 1.5]; normalize=false)
 println("\nUnnormalized masses: sum(μu.w)=", sum(μu.w), ", sum(νu.w)=", sum(νu.w))
-println("OT1d(μu, νu) = ", OT1d(μu, νu).cost)
+println("ot1d(μu, νu) = ", ot1d(μu, νu).cost)
 
 plot(p_plan, p_edges; layout=(1,2), size=(1000, 380))

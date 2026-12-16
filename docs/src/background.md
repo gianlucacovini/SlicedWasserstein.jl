@@ -1,4 +1,4 @@
-﻿# Background and methodology
+# Background and methodology
 
 This page gives a short overview of the mathematical ideas behind
 `SlicedWasserstein.jl`.
@@ -71,8 +71,12 @@ For each sampled direction, the package:
 2. solves a one-dimensional optimal transport problem;
 3. averages the resulting costs.
 
-The function `SOT` returns the squared sliced Wasserstein cost, not its square
-root.
+The function [`sliced_wasserstein`](@ref) returns the squared sliced
+Wasserstein cost ``\mathrm{SW}_2^2``, not its square root. With the cost
+``|x-y|^p`` it returns ``\mathrm{SW}_p^p``.
+
+All the directions are shared by the two measures; the result is the same for
+any number of Julia threads.
 
 ## Discrete measures
 
@@ -97,8 +101,10 @@ See [`DiscreteMeasure`](@ref) for the API.
 For one-dimensional discrete measures, the optimal transport problem can be
 solved efficiently after sorting the support points.
 
-`SlicedWasserstein.jl` implements this through `OT1d`, using a cumulative mass
-matching algorithm. When requested, the transport plan is returned in an
+`SlicedWasserstein.jl` implements this through [`ot1d`](@ref), using a
+cumulative mass matching algorithm. When both measures have the same number of
+points and uniform weights, the ``i``-th smallest point is simply matched to the
+``i``-th smallest point. When requested, the transport plan is returned in an
 edge-list representation rather than as a dense matrix.
 
 This is useful for gradient computations and avoids storing large dense
@@ -127,10 +133,24 @@ measures. In this setting, the barycenter is parametrized by support points:
 ```
 
 The support locations are optimized by a stochastic gradient descent scheme.
+The gradient of ``\mathrm{SW}_2^2(\mu_\phi, \mu_k)`` with respect to a point
+``\phi_i`` is proportional to its weight ``1/n`` and, on average over the
+directions, to ``1/d``. The step is therefore preconditioned:
+
+```math
+\phi_i \leftarrow \phi_i - \frac{\eta}{\sqrt{t}} \, \frac{d}{2 a_i}
+\sum_k w_k \nabla_{\phi_i} \mathrm{SW}_2^2(\mu_\phi, \mu_k),
+```
+
+where ``a_i = 1/n`` is the weight of ``\phi_i`` and ``t`` the iteration. With
+this scaling the step size ``\eta`` is dimensionless and the behaviour does not
+depend on ``n`` and ``d``: for ``\eta = 1`` the first step moves each point
+(approximately) onto the average of the points it is transported to.
+
 Because the optimization problem is generally non-convex, results may depend on
 initialization and hyperparameters.
 
-See [`SWBarycenters_free_supp`](@ref).
+See [`sw_barycenter`](@ref).
 
 ## Sliced Wasserstein k-means
 
@@ -145,9 +165,12 @@ The algorithm alternates between:
    assigned measures.
 
 The implementation uses a k-means++-style initialization and handles empty
-clusters by reassigning a poorly represented measure when needed.
+clusters by reassigning a poorly represented measure when needed. At each
+iteration all the distances between measures and centroids are estimated with
+the same random directions: every measure is projected and sorted once per
+direction, and all the comparisons share the same Monte Carlo error.
 
-See [`SWk_means`](@ref).
+See [`sw_kmeans`](@ref).
 
 ## Computational notes
 

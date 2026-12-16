@@ -13,9 +13,9 @@ using SlicedWasserstein
     colnorms = sqrt.(sum(abs2, Z; dims=1))
     @test all(isapprox.(vec(colnorms), 1.0; atol=1e-10))
 
-    # Reproducibility with seed
-    Z1 = sample_directions(50, 3; seed=7)
-    Z2 = sample_directions(50, 3; seed=7)
+    # Reproducibility with a seeded rng
+    Z1 = sample_directions(50, 3; rng=Xoshiro(7))
+    Z2 = sample_directions(50, 3; rng=Xoshiro(7))
     @test Z1 == Z2
 
     # Same RNG state => same draws
@@ -25,20 +25,23 @@ using SlicedWasserstein
     Z4 = sample_directions(50, 3; rng=rngB)
     @test Z3 == Z4
 
-    # Seed overrides rng 
+    # Deprecated `seed` keyword still works and overrides rng
     rngX = Xoshiro(123)
-    @test sample_directions(10, 3; rng=rngX, seed=7) == sample_directions(10, 3; seed=7)
+    @test (@test_deprecated sample_directions(10, 3; rng=rngX, seed=7)) == sample_directions(10, 3; rng=Xoshiro(7))
+
+    # Element type
+    @test eltype(sample_directions(10, 3; rng=Xoshiro(1), T=Float32)) == Float32
 
     # Special cases
-    Z5 = sample_directions(100, 1; seed=1)
+    Z5 = sample_directions(100, 1; rng=Xoshiro(1))
     @test all(isapprox.(abs.(Z5), 1.0; atol=1e-15))
 
-    Z0 = sample_directions(0, 5; seed=1)
+    Z0 = sample_directions(0, 5; rng=Xoshiro(1))
     @test size(Z0) == (5, 0)
 
     # Argument errors
-    @test_throws ArgumentError sample_directions(-1, 3; seed=1)
-    @test_throws ArgumentError sample_directions(10, 0; seed=1)
+    @test_throws ArgumentError sample_directions(-1, 3; rng=Xoshiro(1))
+    @test_throws ArgumentError sample_directions(10, 0; rng=Xoshiro(1))
 end
 
 nothing

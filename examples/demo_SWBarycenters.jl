@@ -18,15 +18,12 @@ plot!(p, μ2; label="μ2", markersize=3, color=:red)
 plot!(p, μ3; label="μ3", markersize=3, color=:orange)
 plot!(p, μ4; label="μ4", markersize=3, color=:green)
 
-iters, bar = SWBarycenters_free_supp(measures; save_it=true)
+# record the support points every 20 iterations
+iters = Matrix{Float64}[]
+bar = sw_barycenter(measures; rng=rng, callback=(i, ϕ) -> (i % 20 == 1) && push!(iters, copy(ϕ)))
 
 for (k, ϕ) in enumerate(iters)
-    plot!(p, DiscreteMeasure(ϕ); label="it $(k*20)", markersize=4, color=:gray, alpha=0.3)
-
-    display(p)
-    sleep(2)
+    plot!(p, DiscreteMeasure(ϕ); label="it $(20(k-1)+1)", markersize=4, color=:gray, alpha=0.3)
 end
 
 plot!(p, bar; label="barycenter", markersize=6, color=:yellow)
-
-display(p)

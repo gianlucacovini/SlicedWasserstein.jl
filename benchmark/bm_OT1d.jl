@@ -16,7 +16,7 @@ v = rand(rng, m_big)
 ν = DiscreteMeasure(Y, v)
 
 println("OT1d (cost only), n=$n_big m=$m_big")
-display(@benchmark OT1d($μ, $ν))
+display(@benchmark ot1d($μ, $ν))
 
 let
     n, m = 200, 200
@@ -25,19 +25,19 @@ let
     μs = DiscreteMeasure(Xs, ws)
     νs = DiscreteMeasure(Ys, vs)
     println("OT1d (compute_edge=true), n=$n m=$m")
-    display(@benchmark OT1d($μs, $νs; compute_edge=true))
+    display(@benchmark ot1d($μs, $νs; compute_edge=true))
 end
 
 println("OT1d (compute_edge=true), n=$n_big m=$m_big")
-display(@benchmark OT1d($μ, $ν; compute_edge=true))
+display(@benchmark ot1d($μ, $ν; compute_edge=true))
 
 abs_cost(x, y) = abs(x - y)
 println("OT1d with custom cost abs(x-y), n=$n_big m=$m_big")
-display(@benchmark OT1d($μ, $ν; cost=$abs_cost))
+display(@benchmark ot1d($μ, $ν; cost=$abs_cost))
 
 μs, _ = sort_1d(μ)
 νs, _ = sort_1d(ν)
 println("OT1d n=$n_big m=$m_big on presorted inputs")
-display(@benchmark OT1d($μs, $νs))
+display(@benchmark ot1d($μs, $νs))
 
 nothing

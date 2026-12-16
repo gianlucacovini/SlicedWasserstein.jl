@@ -1,7 +1,7 @@
 using Random
 using SlicedWasserstein
 using Plots
-using StatsBase
+using Statistics
 
 rng = Xoshiro(431943)
 
@@ -22,6 +22,5 @@ scatter!(p, x, y;
     title="sample_directions(M=$M, d=2)"
 )
 
-display(p)
-
 println("Mean direction ≈ ", (mean(x), mean(y)))
+p

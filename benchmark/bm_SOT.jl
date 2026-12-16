@@ -19,31 +19,31 @@ v = rand(rng, nY)
 
 M_small = 100
 M_big   = 1000
-seed    = 12345
+direction_seed = 12345
 
-println("Benchmarking SOT (includes sorting in OT1d), d=$d, n=$nX, m=$nY")
-println("Threads: ", Threads.maxthreadid())
+println("Benchmarking sliced_wasserstein, d=$d, n=$nX, m=$nY")
+println("Threads: ", Threads.nthreads())
 
 # warm-up
-SOT(μ, ν; M=10, seed=seed)
+sliced_wasserstein(μ, ν; M=10, rng=Xoshiro(direction_seed))
 
 println("SOT: M = $M_small (seed fixed)")
-display(@benchmark SOT($μ, $ν; M=$M_small, seed=$seed))
+display(@benchmark sliced_wasserstein($μ, $ν; M=$M_small, rng=Xoshiro($direction_seed)))
 
 println("\nSOT: M = $M_big (seed fixed)")
-display(@benchmark SOT($μ, $ν; M=$M_big, seed=$seed))
+display(@benchmark sliced_wasserstein($μ, $ν; M=$M_big, rng=Xoshiro($direction_seed)))
 
 # Custom cost
 abs_cost(x, y) = abs(x - y)
 println("\nSOT: custom cost abs(x-y), M = $M_small")
-display(@benchmark SOT($μ, $ν; M=$M_small, cost=$abs_cost, seed=$seed))
+display(@benchmark sliced_wasserstein($μ, $ν; M=$M_small, cost=$abs_cost, rng=Xoshiro($direction_seed)))
 
 # Baselines
 println("Baseline: OT1d on 1D measures of sizes n=$nX, m=$nY (includes sorting)")
 μ1 = DiscreteMeasure(rand(rng, 1, nX))
 ν1 = DiscreteMeasure(rand(rng, 1, nY))
-OT1d(μ1, ν1)  # warm-up
-display(@benchmark OT1d($μ1, $ν1))
+ot1d(μ1, ν1)  # warm-up
+display(@benchmark ot1d($μ1, $ν1))
 
 println("Baseline: one radon projection (mul!) cost, sizes d=$d, n=$nX")
 θ = randn(rng, d); θ ./= norm(θ)

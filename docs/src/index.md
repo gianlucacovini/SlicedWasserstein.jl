@@ -1,4 +1,4 @@
-﻿# SlicedWasserstein.jl
+# SlicedWasserstein.jl
 
 `SlicedWasserstein.jl` is a lightweight Julia package for computations with
 finite discrete measures using sliced optimal transport.
@@ -12,8 +12,9 @@ The package currently provides:
 - sliced Wasserstein k-means clustering.
 
 !!! note
-    The package is currently released as `v0.1.0`. The public API is still
-    evolving.
+    The package is currently released as `v0.2`. The public API is still
+    evolving; the names of `v0.1` still work with a deprecation warning
+    (see [Deprecated](@ref)).
 
 ## Installation
 
@@ -25,12 +26,24 @@ Pkg.add("SlicedWasserstein")
 ## Quick start
 
 ```@example quickstart
-using SlicedWasserstein
+using SlicedWasserstein, Random
 
-μ = DiscreteMeasure(randn(2, 50))
-ν = DiscreteMeasure(randn(2, 50) .+ 1)
+rng = Xoshiro(42)
+μ = DiscreteMeasure(randn(rng, 2, 50))
+ν = DiscreteMeasure(randn(rng, 2, 50) .+ 1)
 
-SOT(μ, ν; M = 100, seed = 1)
+sliced_wasserstein(μ, ν; M = 100, rng = Xoshiro(1))  # SW₂²(μ, ν)
+```
+
+Barycenters and clustering:
+
+```@example quickstart
+measures = [DiscreteMeasure(randn(rng, 2, 50) .+ c) for c in (-3, -3, 3, 3)]
+
+bar = sw_barycenter(measures; rng = Xoshiro(2))
+
+result = sw_kmeans(measures, 2; rng = Xoshiro(3))
+result.assignments
 ```
 
 ## Further reading

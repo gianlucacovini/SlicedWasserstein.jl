@@ -3,7 +3,7 @@ using Random
 using SlicedWasserstein
 using StatsBase
 
-@testset "SWk_means tests" begin
+@testset "sw_kmeans" begin
 
     @testset "basic 2-cluster separation" begin
         rng = Xoshiro(37)
@@ -19,9 +19,9 @@ using StatsBase
             measures[i] = DiscreteMeasure(X)
         end
 
-        assignments, centroids = SWk_means(
+        assignments, centroids = sw_kmeans(
             measures, 2;
-            itmax=10, M_SOT=200, M_bary=200, itmax_bary=20, seed=1234
+            itmax=10, M=200, M_bary=200, itmax_bary=20, rng=Xoshiro(1234)
         )
 
         @test length(assignments) == length(measures)
@@ -30,7 +30,7 @@ using StatsBase
         @test all(c isa DiscreteMeasure for c in centroids)
     end
 
-    @testset "reproducibility with seed" begin
+    @testset "reproducibility with rng" begin
         rng = Xoshiro(123)
         d = 2
 
@@ -40,13 +40,13 @@ using StatsBase
             measures[i] = DiscreteMeasure(X)
         end
 
-        assignments1, centroids1 = SWk_means(
+        assignments1, centroids1 = sw_kmeans(
             measures, 2;
-            itmax=8, M_SOT=100, M_bary=100, itmax_bary=10, seed=2026
+            itmax=8, M=100, M_bary=100, itmax_bary=10, rng=Xoshiro(2026)
         )
-        assignments2, centroids2 = SWk_means(
+        assignments2, centroids2 = sw_kmeans(
             measures, 2;
-            itmax=8, M_SOT=100, M_bary=100, itmax_bary=10, seed=2026
+            itmax=8, M=100, M_bary=100, itmax_bary=10, rng=Xoshiro(2026)
         )
 
         @test assignments1 == assignments2
@@ -66,9 +66,9 @@ using StatsBase
         d = 3
         measures = [DiscreteMeasure(0.1 * randn(rng, d, 5) .+ i) for i in 1:3]
 
-        assignments, centroids = SWk_means(
+        assignments, centroids = sw_kmeans(
             measures, 1;
-            itmax=5, M_SOT=80, M_bary=80, itmax_bary=8, seed=9
+            itmax=5, M=80, M_bary=80, itmax_bary=8, rng=Xoshiro(9)
         )
 
         @test length(assignments) == length(measures)
@@ -83,9 +83,9 @@ using StatsBase
         N = 4
         measures = [DiscreteMeasure(rand(rng, d, 6) .+ i) for i in 1:N]
 
-        assignments, centroids = SWk_means(
+        assignments, centroids = sw_kmeans(
             measures, N;
-            itmax=6, M_SOT=80, M_bary=80, itmax_bary=8, seed=42
+            itmax=6, M=80, M_bary=80, itmax_bary=8, rng=Xoshiro(42)
         )
 
         @test length(assignments) == N
@@ -98,9 +98,9 @@ using StatsBase
         d = 2
         measures = [DiscreteMeasure(rand(rng, d, 4)) for _ in 1:5]
 
-        assignments, centroids = SWk_means(
+        assignments, centroids = sw_kmeans(
             measures, 3;
-            itmax=4, M_SOT=60, M_bary=60, itmax_bary=6, seed=11
+            itmax=4, M=60, M_bary=60, itmax_bary=6, rng=Xoshiro(11)
         )
 
         @test assignments isa Vector{Int}
@@ -128,14 +128,63 @@ using StatsBase
         end
 
         @test begin
-            SWk_means(measures_typed, 2; itmax=2, M_SOT=20, M_bary=20, itmax_bary=2, seed=1)
+            sw_kmeans(measures_typed, 2; itmax=2, M=20, M_bary=20, itmax_bary=2, rng=Xoshiro(1))
             true
         end
 
         @test begin
-            SWk_means(measures_untyped, 2; itmax=2, M_SOT=20, M_bary=20, itmax_bary=2, seed=1)
+            sw_kmeans(measures_untyped, 2; itmax=2, M=20, M_bary=20, itmax_bary=2, rng=Xoshiro(1))
             true
         end
+    end
+
+    @testset "result fields and convergence" begin
+        rng = Xoshiro(303)
+        measures = [DiscreteMeasure(0.1 * randn(rng, 2, 8) .+ (i <= 3 ? 0.0 : 4.0)) for i in 1:6]
+        r = sw_kmeans(measures, 2; itmax=10, M=100, M_bary=100, itmax_bary=10, rng=rng)
+
+        @test r.converged
+        @test 1 ≤ r.iterations ≤ 10
+        @test r.cost ≥ 0
+        @test r.assignments[1] == r.assignments[2] == r.assignments[3]
+        @test r.assignments[4] == r.assignments[5] == r.assignments[6]
+        @test r.assignments[1] != r.assignments[4]
+    end
+
+    @testset "identical measures (all distances zero)" begin
+        μ = DiscreteMeasure(randn(Xoshiro(1), 2, 5))
+        r = sw_kmeans([μ, μ, μ], 2; itmax=3, M=20, M_bary=20, itmax_bary=3, rng=Xoshiro(2))
+        @test length(r.centroids) == 2
+        @test sort(unique(r.assignments)) == [1, 2]
+    end
+
+    @testset "convergence after refilling empty clusters" begin
+        μ = DiscreteMeasure([0.0])
+        r = sw_kmeans([μ, μ, μ], 2; itmax=3, M=20, M_bary=20, rng=Xoshiro(2))
+        @test length(r.centroids) == 2
+        @test sort(unique(r.assignments)) == [1, 2]
+        @test r.converged
+        @test r.iterations == 2
+        @test iszero(r.cost)
+    end
+
+    @testset "cost matches returned centroids at the iteration limit" begin
+        measures = [DiscreteMeasure([x]) for x in (0.0, 2.0, 7.0)]
+        r = sw_kmeans(measures, 1; itmax=1, M=10, M_bary=10, rng=Xoshiro(12))
+
+        @test !r.converged
+        @test only(r.centroids).X[1] ≈ 3.0
+        @test r.cost ≈ 26.0
+    end
+
+    @testset "unnormalized measures with equal mass" begin
+        rng = Xoshiro(404)
+        measures = [DiscreteMeasure(randn(rng, 2, 5) .+ 3i, fill(2.0, 5); normalize=false) for i in 1:4]
+        r = sw_kmeans(measures, 2; itmax=3, M=20, M_bary=20, itmax_bary=3, rng=rng)
+        @test all(c -> sum(c.w) ≈ 10.0, r.centroids)
+
+        bad = [measures; DiscreteMeasure(randn(rng, 2, 5))]
+        @test_throws ArgumentError sw_kmeans(bad, 2)
     end
 
 end

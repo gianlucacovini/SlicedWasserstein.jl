@@ -10,7 +10,7 @@ K         = 2       # clusters
 
 # Algorithm params 
 itmax      = 10
-M_SOT      = 200
+M          = 200
 M_bary     = 200
 itmax_bary = 20
 seed_algo  = 1234
@@ -36,15 +36,15 @@ display(p)
 """
 
 # Warm-up (compile)
-SWk_means(measures, K; itmax=1, M_SOT=10, M_bary=10, itmax_bary=1, seed=seed_algo)
+sw_kmeans(measures, K; itmax=1, M=10, M_bary=10, itmax_bary=1, rng=Xoshiro(seed_algo))
 
 println("Julia threads: ", Threads.nthreads())
 println("d=$d, npoints=$npoints, nmeasures=$nmeasures, K=$K")
-println("itmax=$itmax, M_SOT=$M_SOT, M_bary=$M_bary, itmax_bary=$itmax_bary, seed=$seed_algo")
+println("itmax=$itmax, M=$M, M_bary=$M_bary, itmax_bary=$itmax_bary, seed=$seed_algo")
 
 # Benchmark
-b = @benchmark SWk_means($measures, $K;
-    itmax=$itmax, M_SOT=$M_SOT, M_bary=$M_bary, itmax_bary=$itmax_bary, seed=$seed_algo
+b = @benchmark sw_kmeans($measures, $K;
+    itmax=$itmax, M=$M, M_bary=$M_bary, itmax_bary=$itmax_bary, rng=Xoshiro($seed_algo)
 )
 
 display(b)

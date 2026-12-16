@@ -1,7 +1,6 @@
 using SlicedWasserstein
 using Random
-using StatsBase
-using LinearAlgebra
+using Plots
 
 # Problem size 
 d         = 2
@@ -11,7 +10,7 @@ K         = 4       # clusters
 
 # Algorithm params 
 itmax      = 50
-M_SOT      = 200
+M          = 200
 M_bary     = 200
 itmax_bary = 20
 seed_algo  = 1234
@@ -29,8 +28,8 @@ for i in 1:nmeasures
     measures[i] = DiscreteMeasure(points)
 end
 
-assignments, centroids = SWk_means(measures, K;
-    itmax=itmax, M_SOT=M_SOT, M_bary=M_bary, itmax_bary=itmax_bary, seed=seed_algo
+assignments, centroids = sw_kmeans(measures, K;
+    itmax=itmax, M=M, M_bary=M_bary, itmax_bary=itmax_bary, rng=Xoshiro(seed_algo)
 )
 
 println(assignments)
@@ -51,4 +50,4 @@ for i in 1:K
     plot!(p, centroids[i]; ma=0.3, ms=i)
 end
 
-display(p)
+p
