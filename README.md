@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/gianlucacovini/SlicedWasserstein.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/gianlucacovini/SlicedWasserstein.jl/actions/workflows/CI.yml)
 [![Documentation](https://github.com/gianlucacovini/SlicedWasserstein.jl/actions/workflows/Documentation.yml/badge.svg)](https://github.com/gianlucacovini/SlicedWasserstein.jl/actions/workflows/Documentation.yml)
+[![codecov](https://codecov.io/gh/gianlucacovini/SlicedWasserstein.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/gianlucacovini/SlicedWasserstein.jl)
 [![DOI](https://zenodo.org/badge/1164942647.svg)](https://doi.org/10.5281/zenodo.20540578)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 
